@@ -109,20 +109,36 @@ def test_invalid_adoption_raises_for_a_retroactive_instrument_too():
 
 # --- Group K: unknown status before the default start needs an answer --------
 
+# D12 (2026-12-29): the undetermined window is min(issued_on, default_start) <=
+# as_of < default_start. Earlier dates are certainly False; see
+# test_is_in_force_unknown_lower_bound.py for the full coverage.
+
 @pytest.mark.parametrize(
     "terms, as_of",
     [
         (ALLOWED, date(2027, 6, 30)),
         (ALLOWED, date(2027, 1, 1)),
-        (ALLOWED, date(2026, 1, 1)),
-        (RETRO_ALLOWED, date(2026, 9, 30)),
+        (ALLOWED, date(2026, 11, 27)),
     ],
-    ids=["day_before_default", "months_before_default", "before_issuance", "retroactive_day_before_default"],
+    ids=["day_before_default", "months_before_default", "on_issuance"],
 )
-def test_unknown_status_before_default_start_requires_a_status(terms, as_of):
+def test_unknown_status_inside_the_undetermined_window_requires_a_status(terms, as_of):
     with pytest.raises(AdoptionStatusRequired) as excinfo:
         is_in_force(terms, AdoptionUnknown(), as_of)
     assert excinfo.value.terms is terms
+
+
+@pytest.mark.parametrize(
+    "terms, as_of",
+    [
+        (ALLOWED, date(2026, 1, 1)),
+        (ALLOWED, date(2026, 11, 26)),
+        (RETRO_ALLOWED, date(2026, 9, 30)),
+    ],
+    ids=["before_issuance", "day_before_issuance", "retroactive_day_before_default"],
+)
+def test_unknown_status_before_the_earliest_possible_start_is_false(terms, as_of):
+    assert is_in_force(terms, AdoptionUnknown(), as_of) is False
 
 
 # --- Group M: wrong kinds of input ------------------------------------------
@@ -199,9 +215,12 @@ def test_once_in_force_it_stays_in_force(terms, adoption):
 
 
 @pytest.mark.parametrize("terms", [ALLOWED, RETRO_ALLOWED], ids=["normal", "retroactive"])
-def test_unknown_with_early_adoption_is_true_or_an_error_never_false(terms):
+def test_unknown_with_early_adoption_has_three_regions(terms):
+    earliest = min(terms.issued_on, terms.default_start)
     for day in SWEEP:
-        if day < terms.default_start:
+        if day < earliest:
+            assert is_in_force(terms, AdoptionUnknown(), day) is False, day
+        elif day < terms.default_start:
             with pytest.raises(AdoptionStatusRequired):
                 is_in_force(terms, AdoptionUnknown(), day)
         else:

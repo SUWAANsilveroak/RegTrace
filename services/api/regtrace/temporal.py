@@ -123,6 +123,10 @@ def is_in_force(terms: InstrumentTerms, adoption: AdoptionStatus, as_of: date) -
     This is the legal-effect date only; it says nothing about whether the bank
     knew of the instrument at that time. Contradictory adoption data always
     raises InvalidAdoptionDate, whatever `as_of` is.
+
+    When adoption is unknown and early adoption is allowed, the answer is
+    certain outside one window: False before min(issued_on, default_start),
+    True from default_start. In between, AdoptionStatusRequired is raised.
     """
     _require_plain_date(as_of, "as_of")
     try:
@@ -132,4 +136,9 @@ def is_in_force(terms: InstrumentTerms, adoption: AdoptionStatus, as_of: date) -
         # default_start, so from default_start onward the answer is certain.
         if as_of >= terms.default_start:
             return True
+        # It can never be earlier than min(issued_on, default_start) either:
+        # effective_date is min(default_start, max(issued_on, adoption)) and
+        # max(issued_on, adoption) >= issued_on.
+        if as_of < min(terms.issued_on, terms.default_start):
+            return False
         raise
