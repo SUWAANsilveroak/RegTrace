@@ -115,3 +115,21 @@ def effective_date(terms: InstrumentTerms, adoption: AdoptionStatus) -> date:
                 "adoption must be NotAdopted, AdoptedOn or AdoptionUnknown, "
                 f"got {type(adoption).__name__}"
             )
+
+
+def is_in_force(terms: InstrumentTerms, adoption: AdoptionStatus, as_of: date) -> bool:
+    """Does the instrument legally apply to this bank on `as_of`?
+
+    This is the legal-effect date only; it says nothing about whether the bank
+    knew of the instrument at that time. Contradictory adoption data always
+    raises InvalidAdoptionDate, whatever `as_of` is.
+    """
+    _require_plain_date(as_of, "as_of")
+    try:
+        return as_of >= effective_date(terms, adoption)
+    except AdoptionStatusRequired:
+        # The start date is unknown, but it can never be later than
+        # default_start, so from default_start onward the answer is certain.
+        if as_of >= terms.default_start:
+            return True
+        raise
