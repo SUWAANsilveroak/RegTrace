@@ -428,6 +428,18 @@ def test_rejects_versions_of_different_clauses():
         applicable_version([V68_1, INSERTED], date(2027, 7, 1), {})
 
 
+def test_an_empty_history_is_a_caller_error_not_a_data_integrity_error():
+    with pytest.raises(ValueError) as excinfo:
+        applicable_version([], date(2027, 7, 1), {})
+    assert not isinstance(excinfo.value, InconsistentClauseHistory)
+
+
+def test_a_mixed_clause_history_is_a_caller_error_not_a_data_integrity_error():
+    with pytest.raises(ValueError) as excinfo:
+        applicable_version([V68_1, INSERTED], date(2027, 7, 1), {})
+    assert not isinstance(excinfo.value, InconsistentClauseHistory)
+
+
 def test_rejects_the_same_version_twice():
     with pytest.raises(InconsistentClauseHistory) as excinfo:
         applicable_version([V68_1, V68_1, V68_2], date(2027, 7, 1), {})
